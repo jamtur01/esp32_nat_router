@@ -77,7 +77,9 @@ static void register_set_led_strip(void);
 static void register_set_ttl(void);
 static void register_set_watchdog(void);
 static void register_client_stats_cmd(void);
+#if !CONFIG_REPEATER_MODE
 static void register_set_ap_nat(void);
+#endif
 static void register_set_tx_power(void);
 static void register_set_wifi_country(void);
 #if defined(CONFIG_IDF_TARGET_ESP32C6)
@@ -670,14 +672,12 @@ int set_ap_ip(int argc, char **argv)
     uint32_t new_ip = esp_ip4addr_aton((char*)set_ap_ip_arg.ap_ip_str->sval[0]);
 
     // Check if we're changing to a different Class C network
-    bool clear_config = false;
     if (old_ap_ip != NULL) {
         uint32_t old_ip = esp_ip4addr_aton(old_ap_ip);
 
         // Compare first 3 octets (Class C network: /24)
         if ((old_ip & 0xFFFFFF00) != (new_ip & 0xFFFFFF00)) {
-            clear_config = true;
-            ESP_LOGI(TAG, "AP IP network changed from %s to %s - clearing reservations and port mappings",
+            ESP_LOGI(TAG, "AP IP network changed from %s to %s",
                      old_ap_ip, set_ap_ip_arg.ap_ip_str->sval[0]);
         }
         free(old_ap_ip);
@@ -2085,6 +2085,7 @@ static void register_client_stats_cmd(void)
     ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
 }
 
+#if !CONFIG_REPEATER_MODE
 /* 'set_ap_nat' command - enable or disable NAT on the AP interface */
 static int set_ap_nat_cmd(int argc, char **argv)
 {
@@ -2119,6 +2120,7 @@ static void register_set_ap_nat(void)
     };
     ESP_ERROR_CHECK( esp_console_cmd_register(&cmd) );
 }
+#endif
 
 /* 'set_tx_power' command - set WiFi TX power */
 static int set_tx_power_cmd(int argc, char **argv)
