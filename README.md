@@ -193,10 +193,12 @@ To build all supported targets:
 ./build_all_targets.sh
 ```
 
-### NM-CYD-C5 profile
+### NM-CYD-C5 status display
 
-The NM-CYD-C5 has 16 MB of flash. Its profile uses 40 MHz DIO flash mode and two
-2 MiB OTA application slots:
+The NM-CYD-C5 profile enables the board's 320x240 ST7789 status screen. It shows
+the uplink, access point, client count, IP addresses, signal strength, and traffic
+counters. Touch and microSD are not enabled. The profile uses 16 MB flash, 40 MHz
+DIO mode, and two 2 MiB OTA application slots.
 
 ```bash
 idf.py -B build_nm_cyd_c5 \
@@ -204,7 +206,10 @@ idf.py -B build_nm_cyd_c5 \
   -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.nm_cyd_c5' \
   set-target esp32c5
 idf.py -B build_nm_cyd_c5 build
+idf.py -B build_nm_cyd_c5 -p PORT flash monitor
 ```
+
+Configuration remains in the NVS partition at `0x9000`.
 
 ### USB Serial/JTAG Console
 
@@ -713,8 +718,6 @@ For a detailed description of the bridging architecture, MAC translation logic, 
 - **Upstream ARP table shows only the STA MAC** for all clients — tools that use MAC for client identity (e.g., some DHCP servers, RADIUS) will see one MAC for all bridge clients.
 - **True MAC transparency** (WDS / 4-address mode) is not supported without upstream AP cooperation.
 - **mDNS is handled but not fully transparent.** The bridge answers A-record queries for `<hostname>.local` from AP clients directly. Other mDNS service queries (e.g. `_http._tcp.local`) are forwarded upstream so upstream responders can reply; upstream mDNS traffic is mirrored to AP-side clients. Full peer-to-peer mDNS between an AP client and an upstream device works as long as both sides generate traffic first.
-
----
 
 ## Performance
 

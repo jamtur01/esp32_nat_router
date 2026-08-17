@@ -62,6 +62,7 @@
 #include "remote_console.h"
 #include "syslog_client.h"
 #include "oled_display.h"
+#include "nm_cyd_display.h"
 #include "led_strip_status.h"
 #include "mdns.h"
 #if CONFIG_MQTT_HOMEASSISTANT
@@ -771,6 +772,7 @@ void wifi_init(const uint8_t* mac, const char* ssid, const char* ent_username, c
 
     const char *active_ap_ssid = use_automesh ? ssid : ap_ssid;
     const char *active_ap_passwd = use_automesh ? passwd : ap_passwd;
+    effective_ap_ssid = active_ap_ssid;
     strlcpy((char*)ap_config.ap.ssid, active_ap_ssid, sizeof(ap_config.ap.ssid));
     if (strlen(active_ap_passwd) < 8) {
         ap_config.ap.authmode = WIFI_AUTH_OPEN;
@@ -921,6 +923,7 @@ char* gateway_addr = NULL;
 uint8_t* ap_mac = NULL;
 char* ap_ssid = NULL;
 char* ap_passwd = NULL;
+const char *effective_ap_ssid = NULL;
 char* ap_ip = NULL;
 char* ap_dns = NULL;
 char* hostname = NULL;
@@ -1269,6 +1272,8 @@ void app_main(void)
 
     // Initialize OLED display (ESP32-S3 defaults to enabled on GPIO17/18)
     oled_display_init();
+
+    nm_cyd_display_init();
 
     initialize_console();
 

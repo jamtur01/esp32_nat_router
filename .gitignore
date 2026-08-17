@@ -1,5 +1,6 @@
 build/**
 build_eth/**
+build_nm_cyd_c5/**
 .pio*
 .vscode
 .vscode/*

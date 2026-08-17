@@ -37,6 +37,7 @@ extern char* subnet_mask;
 extern char* gateway_addr;
 extern char* ap_ssid;
 extern char* ap_passwd;
+extern const char *effective_ap_ssid;
 extern char* ap_dns;
 extern char* hostname;
 
