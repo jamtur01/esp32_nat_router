@@ -8,10 +8,8 @@
 
 #if CONFIG_REPEATER_MODE
 
-#include <stdbool.h>
-#include <stdint.h>
-
 #include "automesh_core.h"
+#include "automesh_status.h"
 #include "esp_err.h"
 #include "esp_wifi.h"
 
@@ -20,28 +18,6 @@ extern "C" {
 #endif
 
 #define AUTOMESH_DEFAULT_THRESHOLD_DB 85
-
-typedef enum {
-    AUTOMESH_STATE_DISABLED = 0,
-    AUTOMESH_STATE_INACTIVE,
-    AUTOMESH_STATE_NEEDS_SCAN,
-    AUTOMESH_STATE_SCANNING,
-    AUTOMESH_STATE_CONNECTING,
-    AUTOMESH_STATE_OPERATIONAL,
-} automesh_state_t;
-
-typedef struct {
-    bool configured;
-    bool active;
-    automesh_state_t state;
-    uint8_t threshold_db;
-    uint8_t node_level;
-    uint8_t parent_level;
-    uint8_t parent_bssid[6];
-    int8_t parent_rssi;
-    uint8_t parent_channel;
-    const char *inactive_reason;
-} automesh_status_t;
 
 /** Load the persisted AutoMesh enable flag and RSSI threshold. */
 void automesh_load_config(void);
@@ -68,12 +44,6 @@ void automesh_handle_got_ip(void);
 
 /** Return whether AutoMesh is active for this boot. */
 bool automesh_is_active(void);
-
-/** Copy a consistent diagnostic snapshot. */
-void automesh_get_status(automesh_status_t *status);
-
-/** Return a stable display name for an AutoMesh state. */
-const char *automesh_state_name(automesh_state_t state);
 
 #ifdef __cplusplus
 }

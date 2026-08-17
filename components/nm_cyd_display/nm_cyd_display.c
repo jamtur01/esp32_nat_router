@@ -10,6 +10,9 @@
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
+#if CONFIG_REPEATER_MODE
+#include "automesh_status.h"
+#endif
 #include "esp_heap_caps.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
@@ -225,7 +228,6 @@ static esp_err_t render_static_content(void)
 {
     const text_style_t title = {COLOR_TEXT, COLOR_BACKGROUND, 2};
     const text_style_t label = {COLOR_PRIMARY, COLOR_PANEL, 1};
-    const text_style_t footer = {COLOR_MUTED, COLOR_BACKGROUND, 1};
 
     esp_err_t error = draw_rectangle(0, 0, LCD_WIDTH, LCD_HEIGHT, COLOR_BACKGROUND);
     if (error != ESP_OK) {
@@ -242,7 +244,7 @@ static esp_err_t render_static_content(void)
         || (error = draw_text(16, 127, "ACCESS POINT", label)) != ESP_OK) {
         return error;
     }
-    return draw_text(12, 221, "CONFIGURE AT THE AP IP OR USB SERIAL", footer);
+    return ESP_OK;
 }
 
 static esp_err_t render_uplink(void)
@@ -319,6 +321,35 @@ static esp_err_t render_footer(void)
     return draw_text(12, 201, line, footer);
 }
 
+static esp_err_t render_automesh(void)
+{
+    const text_style_t footer = {COLOR_MUTED, COLOR_BACKGROUND, 1};
+    char line[51];
+
+#if CONFIG_REPEATER_MODE
+    automesh_status_t status = {0};
+    automesh_get_status(&status);
+    if (!status.configured) {
+        strlcpy(line, "AUTOMESH OFF", sizeof(line));
+    } else if (status.state == AUTOMESH_STATE_OPERATIONAL) {
+        snprintf(line, sizeof(line), "AUTOMESH L%u > L%u  %d dBm  CH %u",
+                 status.node_level, status.parent_level,
+                 status.parent_rssi, status.parent_channel);
+    } else {
+        snprintf(line, sizeof(line), "AUTOMESH %s",
+                 automesh_state_name(status.state));
+    }
+#else
+    strlcpy(line, "AUTOMESH REQUIRES REPEATER MODE", sizeof(line));
+#endif
+
+    esp_err_t error = draw_rectangle(12, 221, 296, 10, COLOR_BACKGROUND);
+    if (error != ESP_OK) {
+        return error;
+    }
+    return draw_text(12, 221, line, footer);
+}
+
 static esp_err_t render_status(void)
 {
     uint16_t status_color = ap_connect ? COLOR_GOOD : COLOR_BAD;
@@ -330,7 +361,10 @@ static esp_err_t render_status(void)
         || (error = render_access_point()) != ESP_OK) {
         return error;
     }
-    return render_footer();
+    if ((error = render_footer()) != ESP_OK) {
+        return error;
+    }
+    return render_automesh();
 }
 
 static esp_err_t configure_shared_bus_pins(void)
