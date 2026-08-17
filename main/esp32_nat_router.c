@@ -571,19 +571,6 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
         // Initialize byte counter after getting IP (interface is ready)
         init_byte_counter();
 
-#if CONFIG_REPEATER_MODE
-        /* Pin the AP to the STA's current channel. With APSTA the driver
-         * usually aligns them, but make it explicit so the bridge can never
-         * end up with the two interfaces on different channels. */
-        {
-            uint8_t prim = 0;
-            wifi_second_chan_t sec = WIFI_SECOND_CHAN_NONE;
-            if (esp_wifi_get_channel(&prim, &sec) == ESP_OK && prim != 0) {
-                esp_wifi_set_channel(prim, sec);
-            }
-        }
-#endif
-
         // Start SNTP time synchronization
         init_sntp_if_needed();
 
