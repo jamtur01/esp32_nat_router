@@ -66,10 +66,11 @@
 #include "mdns.h"
 #if CONFIG_MQTT_HOMEASSISTANT
 #include "mqtt_ha.h"
+#endif
 #if CONFIG_REPEATER_MODE
+#include "automesh.h"
 #include "repeater_forward.h"
 #include "cmd_repeater.h"
-#endif
 #endif
 
 // Byte counting variables
@@ -458,6 +459,11 @@ static void wifi_connect_band_aware(void)
 
 static inline void sta_connect(void)
 {
+#if CONFIG_REPEATER_MODE
+    if (automesh_connect()) {
+        return;
+    }
+#endif
 #if WIFI_HAS_5GHZ
     wifi_connect_band_aware();
 #else
@@ -512,9 +518,16 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
         ap_connect = false;
         if (wifi_scan_active) {
             ESP_LOGI(TAG, "scan in progress - deferring reconnect");
-        } else {
+        }
+#if CONFIG_REPEATER_MODE
+        else if (automesh_handle_disconnected()) {
             sta_schedule_reconnect();
         }
+#else
+        else {
+            sta_schedule_reconnect();
+        }
+#endif
         xEventGroupClearBits(wifi_event_group, WIFI_CONNECTED_BIT);
     }
     else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_SCAN_DONE)
@@ -536,6 +549,9 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
         esp_timer_stop(sta_reconnect_timer);
         ap_connect = true;
         my_ip = event->ip_info.ip.addr;
+#if CONFIG_REPEATER_MODE
+        automesh_handle_got_ip();
+#endif
         if (!(ap_dns && ap_dns[0])) {
             if (esp_netif_get_dns_info(wifiSTA, ESP_NETIF_DNS_MAIN, &dns) == ESP_OK)
             {
@@ -679,6 +695,10 @@ static wifi_auth_mode_t get_ap_authmode(void)
 void wifi_init(const uint8_t* mac, const char* ssid, const char* ent_username, const char* ent_identity, const char* passwd, const char* static_ip, const char* subnet_mask, const char* gateway_addr, const uint8_t* ap_mac, const char* ap_ssid, const char* ap_passwd, const char* ap_ip)
 {
     esp_netif_dns_info_t dnsserver;
+    bool use_automesh = false;
+#if CONFIG_REPEATER_MODE
+    use_automesh = automesh_is_active();
+#endif
     // esp_netif_dns_info_t dnsinfo;
 
     wifi_event_group = xEventGroupCreate();
@@ -749,15 +769,21 @@ void wifi_init(const uint8_t* mac, const char* ssid, const char* ent_username, c
         }
     };
 
-    strlcpy((char*)ap_config.sta.ssid, ap_ssid, sizeof(ap_config.sta.ssid));
-    if (strlen(ap_passwd) < 8) {
+    const char *active_ap_ssid = use_automesh ? ssid : ap_ssid;
+    const char *active_ap_passwd = use_automesh ? passwd : ap_passwd;
+    strlcpy((char*)ap_config.ap.ssid, active_ap_ssid, sizeof(ap_config.ap.ssid));
+    if (strlen(active_ap_passwd) < 8) {
         ap_config.ap.authmode = WIFI_AUTH_OPEN;
     } else {
-	    strlcpy((char*)ap_config.sta.password, ap_passwd, sizeof(ap_config.sta.password));
+	    strlcpy((char*)ap_config.ap.password, active_ap_passwd,
+                sizeof(ap_config.ap.password));
     }
 
-    // Always use APSTA mode so WiFi scanning works even without an uplink configured
-    ESP_ERROR_CHECK(esp_wifi_set_mode(ap_disabled ? WIFI_MODE_STA : WIFI_MODE_APSTA));
+    // AutoMesh starts in STA mode so it cannot advertise before selecting a parent.
+    wifi_mode_t initial_mode = use_automesh || ap_disabled
+        ? WIFI_MODE_STA
+        : WIFI_MODE_APSTA;
+    ESP_ERROR_CHECK(esp_wifi_set_mode(initial_mode));
 
     if (strlen(ssid) > 0) {
         //Set SSID
@@ -803,7 +829,22 @@ void wifi_init(const uint8_t* mac, const char* ssid, const char* ent_username, c
         }
     }
 
-    if (!ap_disabled) {
+#if CONFIG_REPEATER_MODE
+    if (use_automesh) {
+        uint8_t sta_mac[6];
+        ESP_ERROR_CHECK(esp_wifi_get_mac(WIFI_IF_STA, sta_mac));
+        automesh_band_t band = AUTOMESH_BAND_ANY;
+#if WIFI_HAS_5GHZ
+        if (sta_band == STA_BAND_2G) band = AUTOMESH_BAND_2G;
+        if (sta_band == STA_BAND_5G) band = AUTOMESH_BAND_5G;
+#endif
+        automesh_runtime_init(&wifi_config, &ap_config, sta_mac, band);
+        if (ap_mac != NULL) {
+            ESP_LOGW(TAG, "AutoMesh overrides the configured AP MAC");
+        }
+    }
+#endif
+    if (!use_automesh && !ap_disabled) {
         ESP_ERROR_CHECK(esp_wifi_set_config(ESP_IF_WIFI_AP, &ap_config));
         if (ap_mac != NULL) {
             ESP_ERROR_CHECK(esp_wifi_set_mac(ESP_IF_WIFI_AP, ap_mac));
@@ -1111,6 +1152,14 @@ void app_main(void)
     }
     if (sta_band != STA_BAND_AUTO) {
         ESP_LOGI(TAG, "STA band preference: %s", sta_band == STA_BAND_2G ? "2.4 GHz" : "5 GHz");
+    }
+#endif
+
+#if CONFIG_REPEATER_MODE
+    automesh_load_config();
+    if (automesh_prepare(ssid, ent_username, static_ip)) {
+        ap_disabled = false;
+        ap_ssid_hidden = 0;
     }
 #endif
 

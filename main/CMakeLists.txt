@@ -17,6 +17,8 @@ set(main_srcs
 
 if(CONFIG_REPEATER_MODE)
     list(APPEND main_srcs
+        automesh.c
+        automesh_core.c
         fdb.c
         dhcp_xid_map.c
         dhcp_helpers.c

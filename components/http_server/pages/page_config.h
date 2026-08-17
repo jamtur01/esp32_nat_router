@@ -51,7 +51,10 @@ small { display: block; color: #888; font-size: 0.85rem; margin-top: 0.5rem; lin
 </div>\
 <script>\
 var qs = window.location.search.substr(1);\
-var formSubmitted = qs.indexOf('ap_ssid=') !== -1 || (qs.indexOf('ssid=') !== -1 && qs.indexOf('password=') !== -1) || qs.indexOf('staticip=') !== -1 || qs.indexOf('reset=') !== -1 || qs.indexOf('disable_interface=') !== -1;\
+var formSubmitted = qs.indexOf('ap_ssid=') !== -1 || "\
+"(qs.indexOf('ssid=') !== -1 && qs.indexOf('password=') !== -1) || "\
+"qs.indexOf('automesh_save=') !== -1 || qs.indexOf('staticip=') !== -1 || "\
+"qs.indexOf('reset=') !== -1 || qs.indexOf('disable_interface=') !== -1;\
 if (formSubmitted) {\
 document.getElementById('container').style.display = 'none';\
 document.body.innerHTML ='<div id=\"container\"><h1>Configuration</h1><p style=\"text-align:center; margin: 2rem 0; color: #a78bfa;\">Settings saved! Rebooting...</p></div>';\
@@ -122,6 +125,28 @@ setTimeout(\"location.href = '/'\", 10000);\
 <tr><td></td><td><input type='submit' value='Save &amp; Reboot' class='ok-button'/></td></tr>\
 </table>\
 </form>"
+
+#if CONFIG_REPEATER_MODE
+/* AutoMesh section - uses: enabled_checked, threshold */
+#define CONFIG_CHUNK_AUTOMESH "\
+<h2>AutoMesh</h2>\
+<form action='' method='GET'>\
+<input type='hidden' name='automesh_save' value='1'/>\
+<table>\
+<tr><td>Enabled</td><td><input type='checkbox' name='automesh' value='1' %s> "\
+"<span style='color:#888;font-size:0.85rem;'>Select a loop-free repeater parent</span>"\
+"</td></tr>\
+<tr><td>Weak link</td><td>"\
+"<input type='number' name='am_threshold' value='%u' min='1' max='127'/>"\
+"<small>RSSI magnitude in dBm; default 85 means -85 dBm</small></td></tr>\
+<tr><td></td><td><input type='submit' value='Save &amp; Reboot' class='ok-button'/></td></tr>\
+</table>\
+<small>Uses the uplink SSID and password for every node. Requires DHCP. "\
+"WPA-Enterprise is not supported.</small>\
+</form>"
+#else
+#define CONFIG_CHUNK_AUTOMESH ""
+#endif
 
 /* Static IP section - uses %s for: static_ip, subnet_mask, gateway */
 #define CONFIG_CHUNK_STATIC "\
@@ -326,4 +351,3 @@ r.readAsText(f);\
 </div>\
 </body>\
 </html>"
-

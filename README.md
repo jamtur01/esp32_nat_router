@@ -33,6 +33,7 @@ For the full NAT-router variant (VPN, port forwarding, DHCP reservations, separa
 - **WPA2-Enterprise Support**: Connect to corporate networks (PEAP, TTLS, TLS) and re-broadcast as WPA2-PSK
 - **5 GHz WiFi**: Dual-band on ESP32-C5 with configurable band preference
 - **Channel Lock**: AP channel auto-follows the upstream AP channel (single-radio constraint)
+- **AutoMesh**: Multiple repeaters form a loop-free tree and select parents automatically
 - **Web Interface**: Same web UI as the NAT router for configuration and status
 - **Serial Console**: Full CLI with repeater-specific diagnostics (`repeater show|fdb|xid|clear`)
 - **Remote Console**: Network-accessible CLI via TCP (password protected)
@@ -57,6 +58,33 @@ After first boot, the repeater offers an open WiFi network with the SSID **ESP32
 4. Click **Save & Reboot**
 
 After reboot the AP DHCP server is disabled and the upstream DHCP server takes over. AP clients will receive IPs from upstream within a few seconds of connecting. You can then still reach the ESP via "esp32-wifi-repeater.local".
+
+---
+
+## AutoMesh
+
+AutoMesh is disabled by default. Enable it on every repeater that should join the
+tree, then configure the same upstream SSID and password on each node. The original
+WiFi access point is the root. Each repeater advertises the same SSID and password,
+so clients can roam between the root and repeaters without separate credentials.
+
+Each node scans for that SSID and selects the lowest-cost parent. Repeaters advertise
+their path level in a `24:24:level:node-id` BSSID. A link weaker than the configured
+threshold adds one to its cost, and RSSI breaks equal-cost ties. When an uplink is
+lost, the node stops its AP before scanning again so stale beacons cannot form a loop.
+
+Enable and inspect it from the web setup/configuration pages, or use the CLI:
+
+```text
+automesh enable
+automesh threshold 85
+automesh show
+restart
+```
+
+AutoMesh requires upstream DHCP. Static STA addressing and WPA-Enterprise are
+rejected for AutoMesh boots. A configured AP MAC, AP SSID, AP password, and hidden
+setting are replaced by the mesh identity and upstream credentials while it is active.
 
 ---
 
@@ -165,6 +193,19 @@ To build all supported targets:
 ./build_all_targets.sh
 ```
 
+### NM-CYD-C5 profile
+
+The NM-CYD-C5 has 16 MB of flash. Its profile uses 40 MHz DIO flash mode and two
+2 MiB OTA application slots:
+
+```bash
+idf.py -B build_nm_cyd_c5 \
+  -D SDKCONFIG=sdkconfig.nm_cyd_c5 \
+  -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.nm_cyd_c5' \
+  set-target esp32c5
+idf.py -B build_nm_cyd_c5 build
+```
+
 ### USB Serial/JTAG Console
 
 Newer ESP32 boards (C3, C6, S3) have a built-in USB Serial/JTAG controller. If the USB port connects directly to it, the UART console is not available. Switch via menuconfig:
@@ -199,6 +240,7 @@ All advanced settings:
 
 - **Access Point**: SSID, password, IP address (management only), MAC, security mode (WPA2/WPA3), hidden SSID, enable/disable AP
 - **Station (Uplink)**: SSID, password, WPA2-Enterprise settings, MAC address, static IP, band preference (ESP32-C5)
+- **AutoMesh**: automatic parent selection and weak-link threshold (repeater builds)
 - **Remote Console**: enable/disable, port, interface binding, idle timeout
 - **Packet Capture**: mode, snaplen, status
 - **OTA Firmware Update**: upload `.bin` file to update firmware
@@ -266,6 +308,15 @@ repeater [show|fdb|xid|clear]
   fdb    Print the Forwarding Database (IP → MAC → TTL)
   xid    Print the DHCP transaction-ID map (XID → client MAC → TTL)
   clear  Flush all FDB entries
+```
+
+### AutoMesh
+
+```text
+automesh show                 Show state, selected parent, level, RSSI, and channel
+automesh enable               Enable AutoMesh after the next restart
+automesh disable              Disable AutoMesh after the next restart
+automesh threshold <1-127>    Set the weak-link RSSI magnitude; default is 85
 ```
 
 The **FDB** (Forwarding Database) maps upstream IP addresses to the real MAC addresses of AP-side clients. It is populated automatically as clients send traffic and via DHCP ACK snooping. TTL is 600 seconds, refreshed on each seen packet.

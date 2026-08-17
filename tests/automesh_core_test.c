@@ -26,6 +26,9 @@ static void test_bssid_encoding(void)
     assert(level == 7);
     assert(!automesh_encode_bssid(0, node_id, bssid));
     assert(!automesh_encode_bssid(255, node_id, bssid));
+    assert(!automesh_encode_bssid(1, NULL, bssid));
+    assert(!automesh_decode_level((uint8_t[]){0x10, 0x24, 1, 0, 0, 0}, &level));
+    assert(!automesh_decode_level(bssid, NULL));
 }
 
 static void test_shortest_path_wins(void)
@@ -60,6 +63,39 @@ static void test_weak_link_penalty_and_rssi_tie_break(void)
     assert(parent.node_level == 2);
 }
 
+static void test_reference_threshold_example(void)
+{
+    const uint8_t weak_level_one[6] = {0x24, 0x24, 1, 0, 0, 1};
+    const uint8_t strong_level_two[6] = {0x24, 0x24, 2, 0, 0, 2};
+    automesh_candidate_t candidates[] = {
+        candidate(weak_level_one, -88, 6),
+        candidate(strong_level_two, -60, 6),
+    };
+    automesh_parent_t parent = {0};
+
+    assert(automesh_select_parent(candidates, 2, 85, AUTOMESH_BAND_ANY, &parent));
+    assert(parent.candidate_index == 1);
+    assert(parent.path_score == 2);
+    assert(parent.node_level == 3);
+}
+
+static void test_threshold_boundary(void)
+{
+    const uint8_t root[6] = {0x10, 0, 0, 0, 0, 1};
+    const uint8_t node[6] = {0x24, 0x24, 1, 0, 0, 2};
+    automesh_candidate_t candidates[] = {
+        candidate(root, -85, 6),
+        candidate(node, -40, 6),
+    };
+    automesh_parent_t parent = {0};
+
+    assert(automesh_select_parent(candidates, 2, 85, AUTOMESH_BAND_ANY, &parent));
+    assert(parent.candidate_index == 0);
+    candidates[0].rssi = -86;
+    assert(automesh_select_parent(candidates, 2, 85, AUTOMESH_BAND_ANY, &parent));
+    assert(parent.candidate_index == 1);
+}
+
 static void test_band_preference_and_fallback(void)
 {
     const uint8_t root_2g[6] = {0x10, 0, 0, 0, 0, 1};
@@ -90,6 +126,8 @@ static void test_invalid_candidates(void)
     assert(!automesh_select_parent(candidates, 2, 85, AUTOMESH_BAND_ANY, &parent));
     assert(!automesh_select_parent(NULL, 0, 85, AUTOMESH_BAND_ANY, &parent));
     assert(!automesh_select_parent(candidates, 2, 0, AUTOMESH_BAND_ANY, &parent));
+    assert(!automesh_select_parent(candidates, 2, 128, AUTOMESH_BAND_ANY, &parent));
+    assert(!automesh_select_parent(candidates, 2, 85, AUTOMESH_BAND_ANY, NULL));
 }
 
 int main(void)
@@ -97,6 +135,8 @@ int main(void)
     test_bssid_encoding();
     test_shortest_path_wins();
     test_weak_link_penalty_and_rssi_tie_break();
+    test_reference_threshold_example();
+    test_threshold_boundary();
     test_band_preference_and_fallback();
     test_invalid_candidates();
     puts("automesh_core_test: PASS");

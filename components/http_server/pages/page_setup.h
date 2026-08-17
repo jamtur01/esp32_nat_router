@@ -19,6 +19,7 @@ table { width: 100%; border-collapse: collapse; }\
 td { padding: 0.5rem 0; vertical-align: top; }\
 td:first-child { color: #888; font-size: 0.9rem; padding-right: 0.75rem; width: 35%; text-align: right; }\
 input[type='text'], input[type='password'] { width: 100%; background: rgba(28, 8, 44, 0.6); border: 1px solid rgba(167, 139, 250, 0.2); border-radius: 8px; color: #cacad8; padding: 0.75rem; font-size: 0.95rem; }\
+input[type='checkbox'] { width: 18px; height: 18px; vertical-align: middle; }\
 input[type='text']:focus, input[type='password']:focus { outline: none; border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15); background: rgba(28, 8, 44, 0.8); }\
 input::placeholder { color: #666; }\
 .ok-button { border: none; border-radius: 8px; padding: 0.75rem 1.5rem; font-size: 0.95rem; font-weight: 600; cursor: pointer; width: 100%; margin-top: 0.5rem; background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%); color: #fff; box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4); }\
@@ -40,7 +41,16 @@ setTimeout(\"location.href = '/'\", 10000);\
 }\
 </script>"
 
-/* Setup form - uses: safe_ap_ssid, safe_ssid */
+#if CONFIG_REPEATER_MODE
+#define SETUP_AUTOMESH_ROW "\
+<tr><td>AutoMesh</td><td>"\
+"<input type='checkbox' name='automesh' value='1' %s> "\
+"Use the uplink name and password on every repeater</td></tr>"
+#else
+#define SETUP_AUTOMESH_ROW ""
+#endif
+
+/* Setup form - uses safe_ap_ssid, safe_ssid, and optional automesh_checked. */
 #define SETUP_CHUNK_FORM "\
 <form action='/setup' method='GET'>\
 <h2>Access Point</h2>\
@@ -52,6 +62,7 @@ setTimeout(\"location.href = '/'\", 10000);\
 <table>\
 <tr><td>SSID</td><td><input type='text' name='ssid' value='%s' placeholder='WiFi network'/></td></tr>\
 <tr><td>Password</td><td><input type='password' name='password' placeholder='unchanged'/></td></tr>\
+" SETUP_AUTOMESH_ROW "\
 <tr><td></td><td><input type='submit' value='Save &amp; Reboot' class='ok-button'/></td></tr>\
 </table>\
 </form>\

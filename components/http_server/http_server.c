@@ -14,6 +14,8 @@
 #include "lwip/ip_addr.h"
 #include "lwip/inet.h"
 
+#include <stdlib.h>
+
 #include <esp_wifi.h>
 #include <esp_event.h>
 #include <esp_log.h>
@@ -47,6 +49,22 @@
 #include "mbedtls/chachapoly.h"
 
 static const char *TAG = "HTTPServer";
+
+#if CONFIG_REPEATER_MODE
+static bool parse_automesh_threshold(const char *value, int *threshold)
+{
+    if (value == NULL || threshold == NULL || value[0] == '\0') {
+        return false;
+    }
+    char *end = NULL;
+    long parsed = strtol(value, &end, 10);
+    if (end == NULL || end[0] != '\0' || parsed < 1 || parsed > 127) {
+        return false;
+    }
+    *threshold = (int)parsed;
+    return true;
+}
+#endif
 
 /* Stream one HTTP chunk and abort the handler immediately if the send fails.
  *
@@ -1400,6 +1418,39 @@ static esp_err_t config_get_handler(httpd_req_t *req)
             char param4[64];
             char param5[64];
 
+#if CONFIG_REPEATER_MODE
+            /* Handle AutoMesh settings as one form. */
+            if (httpd_query_key_value(buf, "automesh_save", param1,
+                                      sizeof(param1)) == ESP_OK) {
+                int enabled = httpd_query_key_value(
+                    buf, "automesh", param1, sizeof(param1)) == ESP_OK;
+                int threshold = 85;
+                if (httpd_query_key_value(buf, "am_threshold", param1,
+                                          sizeof(param1)) == ESP_OK &&
+                    !parse_automesh_threshold(param1, &threshold)) {
+                    free(buf);
+                    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                        "AutoMesh threshold must be 1-127");
+                    return ESP_ERR_INVALID_ARG;
+                }
+                esp_err_t save_err = set_config_param_int("automesh", enabled);
+                if (save_err == ESP_OK) {
+                    save_err = set_config_param_int("am_threshold", threshold);
+                }
+                if (save_err != ESP_OK) {
+                    ESP_LOGE(TAG, "cannot save AutoMesh settings: %s",
+                             esp_err_to_name(save_err));
+                    free(buf);
+                    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                        "Cannot save AutoMesh settings");
+                    return ESP_FAIL;
+                }
+                ESP_LOGI(TAG, "AutoMesh %s, weak-link threshold -%d dBm",
+                         enabled ? "enabled" : "disabled", threshold);
+                esp_timer_start_once(restart_timer, 500000);
+            }
+#endif
+
             /* Handle AP settings with optional MAC and IP */
             if (httpd_query_key_value(buf, "ap_ssid", param1, sizeof(param1)) == ESP_OK) {
                 ESP_LOGI(TAG, "Found URL query parameter => ap_ssid=%s", param1);
@@ -1799,6 +1850,16 @@ static esp_err_t config_get_handler(httpd_req_t *req)
     uint32_t pcap_dropped = pcap_get_dropped_count();
     int current_snaplen = pcap_get_snaplen();
 
+#if CONFIG_REPEATER_MODE
+    int automesh_setting = 0;
+    int automesh_threshold = 85;
+    get_config_param_int("automesh", &automesh_setting);
+    get_config_param_int("am_threshold", &automesh_threshold);
+    if (automesh_threshold < 1 || automesh_threshold > 127) {
+        automesh_threshold = 85;
+    }
+#endif
+
     /* Reusable buffer for building sections.  Sized for the largest chunk
      * (STA settings) once the escaped SSID / enterprise identity fields are
      * fixed-size stack buffers, to satisfy -Wformat-truncation. */
@@ -1846,6 +1907,12 @@ static esp_err_t config_get_handler(httpd_req_t *req)
         use_cert_bundle ? "checked" : "", disable_time_check ? "checked" : "",
         sta_mac_str);
     SEND_CHUNK(req, section, HTTPD_RESP_USE_STRLEN);
+
+#if CONFIG_REPEATER_MODE
+    snprintf(section, sizeof(section), CONFIG_CHUNK_AUTOMESH,
+             automesh_setting ? "checked" : "", (unsigned)automesh_threshold);
+    SEND_CHUNK(req, section, HTTPD_RESP_USE_STRLEN);
+#endif
 
     /* Chunk 6: Static IP Settings */
     snprintf(section, sizeof(section), CONFIG_CHUNK_STATIC,
@@ -3041,6 +3108,20 @@ static esp_err_t setup_get_handler(httpd_req_t *req)
                     argv[1] = param1;
                     argv[2] = param2;
                     set_sta(argc, argv);
+#if CONFIG_REPEATER_MODE
+                    int automesh_setting = httpd_query_key_value(
+                        buf, "automesh", param1, sizeof(param1)) == ESP_OK;
+                    esp_err_t save_err = set_config_param_int(
+                        "automesh", automesh_setting);
+                    if (save_err != ESP_OK) {
+                        ESP_LOGE(TAG, "cannot save AutoMesh setting: %s",
+                                 esp_err_to_name(save_err));
+                        free(buf);
+                        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                            "Cannot save AutoMesh setting");
+                        return ESP_FAIL;
+                    }
+#endif
                     esp_timer_start_once(restart_timer, 500000);
                 }
             }
@@ -3072,9 +3153,19 @@ static esp_err_t setup_get_handler(httpd_req_t *req)
     char* safe_ssid = html_escape(prefill_ssid[0] ? prefill_ssid : ssid);
     if (safe_ssid == NULL) safe_ssid = strdup("");
 
-    char section[1024];
+    int setup_automesh = 0;
+#if CONFIG_REPEATER_MODE
+    get_config_param_int("automesh", &setup_automesh);
+#endif
+
+    char section[1280];
+#if CONFIG_REPEATER_MODE
+    snprintf(section, sizeof(section), SETUP_CHUNK_FORM,
+        safe_ap_ssid, safe_ssid, setup_automesh ? "checked" : "");
+#else
     snprintf(section, sizeof(section), SETUP_CHUNK_FORM,
         safe_ap_ssid, safe_ssid);
+#endif
     /* Escaped values copied into the stack buffer; free before streaming so a
      * SEND_CHUNK bail-out on a dead client cannot leak them. */
     free(safe_ap_ssid);
