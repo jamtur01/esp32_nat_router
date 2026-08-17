@@ -1,0 +1,12 @@
+menu "Display support"
+
+config NM_CYD_C5_DISPLAY
+    bool "NM-CYD-C5 ST7789 status display"
+    depends on IDF_TARGET_ESP32C5
+    default n
+    help
+        Enable the read-only router status screen on the NM-CYD-C5.
+        The ST7789 display uses the board's shared SPI2 bus. Touch and
+        microSD access are not enabled by this option.
+
+endmenu

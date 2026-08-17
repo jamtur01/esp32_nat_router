@@ -115,6 +115,24 @@ idf.py flash monitor
 
 See the [Building](https://github.com/martin-ger/esp32_nat_router/wiki/Building) wiki page for PlatformIO, WT32-ETH01, and multi-target build instructions.
 
+### NM-CYD-C5 Status Display
+
+The `sdkconfig.defaults.nm_cyd_c5` profile enables the board's 320x240 ST7789
+status screen. It shows the uplink, access point, client count, IP addresses,
+signal strength, and traffic counters. Touch and microSD are not enabled.
+
+```bash
+idf.py -B build_nm_cyd_c5 \
+  -D SDKCONFIG=sdkconfig.nm_cyd_c5 \
+  -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.nm_cyd_c5' \
+  set-target esp32c5
+idf.py -B build_nm_cyd_c5 build
+idf.py -B build_nm_cyd_c5 -p PORT flash monitor
+```
+
+The profile uses the board's 16 MB flash, 40 MHz DIO mode, and two 2 MB OTA
+application slots. Configuration remains in the NVS partition at `0x9000`.
+
 ## Performance
 
 The performance of the Router depends on several factors, of course including WiFi signal strength and congestion of the used frequencies. Expect something in the range from 5 - 15 mbps under reasonable conditions. Single video streams should be possible, but it is not intended as a 2$ full replacement for a professional home router.
