@@ -3153,8 +3153,8 @@ static esp_err_t setup_get_handler(httpd_req_t *req)
     char* safe_ssid = html_escape(prefill_ssid[0] ? prefill_ssid : ssid);
     if (safe_ssid == NULL) safe_ssid = strdup("");
 
-    int setup_automesh = 0;
 #if CONFIG_REPEATER_MODE
+    int setup_automesh = 0;
     get_config_param_int("automesh", &setup_automesh);
 #endif
 
