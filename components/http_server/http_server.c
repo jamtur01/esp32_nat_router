@@ -1200,9 +1200,14 @@ static esp_err_t index_get_handler(httpd_req_t *req)
             "<tr><td>AP Interface:</td><td><strong style='color:#ff5252;'>Disabled</strong></td></tr>",
             HTTPD_RESP_USE_STRLEN);
     } else {
-        char* safe_ap_ssid = html_escape(ap_ssid);
+        const char *active_ap_ssid = effective_ap_ssid != NULL
+            ? effective_ap_ssid
+            : ap_ssid;
+        char *safe_ap_ssid = html_escape(active_ap_ssid);
         if (safe_ap_ssid == NULL) safe_ap_ssid = strdup("(unknown)");
-        snprintf(row, sizeof(row), "<tr><td>SSID:</td><td><strong>%s</strong></td></tr>", safe_ap_ssid);
+        snprintf(row, sizeof(row),
+                 "<tr><td>SSID:</td><td><strong>%s</strong></td></tr>",
+                 safe_ap_ssid);
         /* Free before SEND_CHUNK: a bail-out on a dead client returns immediately. */
         free(safe_ap_ssid);
         SEND_CHUNK(req, row, HTTPD_RESP_USE_STRLEN);
@@ -1804,6 +1809,7 @@ static esp_err_t config_get_handler(httpd_req_t *req)
     const char* ap_en_checked = ap_disabled ? "" : "checked";
     const char* ap_open_checked = (strlen(ap_passwd) == 0) ? "checked" : "";
     const char* ap_hidden_checked = ap_ssid_hidden ? "checked" : "";
+    const char* ap_ssid_label = "SSID";
     const char* rc_enabled_checked = rc_config.enabled ? "checked" : "";
     const char* rc_disabled_checked = rc_config.enabled ? "" : "checked";
 
@@ -1858,6 +1864,9 @@ static esp_err_t config_get_handler(httpd_req_t *req)
     if (automesh_threshold < 1 || automesh_threshold > 127) {
         automesh_threshold = 85;
     }
+    if (automesh_setting) {
+        ap_ssid_label = "Fallback SSID";
+    }
 #endif
 
     /* Reusable buffer for building sections.  Sized for the largest chunk
@@ -1885,7 +1894,7 @@ static esp_err_t config_get_handler(httpd_req_t *req)
     const char* auth_sel1 = (ap_authmode == 1) ? "selected" : "";
     const char* auth_sel2 = (ap_authmode == 2) ? "selected" : "";
     snprintf(section, sizeof(section), CONFIG_CHUNK_AP,
-        safe_ap_ssid, ap_mac_str,
+        ap_ssid_label, safe_ap_ssid, ap_mac_str,
         hostname ? hostname : "",
         auth_sel0, auth_sel1, auth_sel2,
         ap_en_checked, ap_open_checked, ap_hidden_checked);

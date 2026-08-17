@@ -62,12 +62,15 @@ setTimeout(\"location.href = '/'\", 10000);\
 }\
 </script>"
 
-/* AP Settings section - uses %s for: ap_ssid, ap_mac, ap_hostname, auth_sel0/1/2, ap_en_checked, open_checked, hidden_checked */
+/* AP Settings section - uses %s for: label, ap_ssid, ap_mac, ap_hostname,
+   auth_sel0/1/2, ap_en_checked, open_checked, hidden_checked. */
 #define CONFIG_CHUNK_AP "\
 <h2>Access Point Settings</h2>\
 <form action='' method='GET'>\
 <table>\
-<tr><td>SSID</td><td><input type='text' name='ap_ssid' value='%s' placeholder='Network name'/></td></tr>\
+<tr><td>%s</td><td>\
+<input type='text' name='ap_ssid' value='%s' placeholder='Network name'/>\
+</td></tr>\
 <tr><td>Password</td><td><input type='text' id='ap_pw' name='ap_password' placeholder='unchanged' oninput=\"document.getElementById('ap_op').checked=false;\"/></td></tr>\
 <tr><td>MAC Address</td><td><input type='text' name='ap_mac' value='%s' placeholder='AA:BB:CC:DD:EE:FF'/></td></tr>\
 <tr><td>Hostname</td><td><input type='text' name='ap_hostname' value='%s' placeholder='esp32-nat-router' maxlength='32' pattern='[A-Za-z0-9-]*'/></td></tr>\
