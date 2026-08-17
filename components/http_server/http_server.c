@@ -1810,6 +1810,8 @@ static esp_err_t config_get_handler(httpd_req_t *req)
     const char* ap_open_checked = (strlen(ap_passwd) == 0) ? "checked" : "";
     const char* ap_hidden_checked = ap_ssid_hidden ? "checked" : "";
     const char* ap_ssid_label = "SSID";
+    const char* ap_automesh_notice = "";
+    const char* ap_fieldset_state = "";
     const char* rc_enabled_checked = rc_config.enabled ? "checked" : "";
     const char* rc_disabled_checked = rc_config.enabled ? "" : "checked";
 
@@ -1866,6 +1868,10 @@ static esp_err_t config_get_handler(httpd_req_t *req)
     }
     if (automesh_setting) {
         ap_ssid_label = "Fallback SSID";
+        ap_automesh_notice =
+            "<small>Managed by AutoMesh. These saved fallback settings apply only "
+            "when AutoMesh is disabled.</small>";
+        ap_fieldset_state = "disabled";
     }
 #endif
 
@@ -1894,7 +1900,7 @@ static esp_err_t config_get_handler(httpd_req_t *req)
     const char* auth_sel1 = (ap_authmode == 1) ? "selected" : "";
     const char* auth_sel2 = (ap_authmode == 2) ? "selected" : "";
     snprintf(section, sizeof(section), CONFIG_CHUNK_AP,
-        ap_ssid_label, safe_ap_ssid, ap_mac_str,
+        ap_automesh_notice, ap_fieldset_state, ap_ssid_label, safe_ap_ssid, ap_mac_str,
         hostname ? hostname : "",
         auth_sel0, auth_sel1, auth_sel2,
         ap_en_checked, ap_open_checked, ap_hidden_checked);

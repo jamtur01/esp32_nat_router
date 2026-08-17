@@ -750,8 +750,8 @@ void wifi_init(const uint8_t* mac, const char* ssid, const char* ent_username, c
         wifi_config_t ap_config = {
         .ap = {
             .channel = 0,
-            .authmode = get_ap_authmode(),
-            .ssid_hidden = ap_ssid_hidden,
+            .authmode = use_automesh ? WIFI_AUTH_WPA2_WPA3_PSK : get_ap_authmode(),
+            .ssid_hidden = use_automesh ? 0 : ap_ssid_hidden,
             .max_connection = AP_MAX_CONNECTIONS,
             .beacon_interval = 100,
         }

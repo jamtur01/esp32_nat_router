@@ -18,6 +18,8 @@ h1 { font-size: 1.5rem; font-weight: 600; color: #a78bfa; margin-bottom: 1rem; t
 h2 { font-size: 1.15rem; font-weight: 500; color: #a78bfa; margin: 1.5rem 0 0.75rem 0; padding-bottom: 0.5rem; border-bottom: 1px solid rgba(167, 139, 250, 0.2); }\
 #container { max-width: 500px; margin: 0 auto; padding: 1.5rem; background: rgba(15, 5, 24, 0.96); border-radius: 16px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); backdrop-filter: blur(10px); }\
 form { margin-bottom: 1.5rem; }\
+fieldset { border: 0; min-width: 0; }\
+fieldset:disabled { opacity: 0.55; }\
 table { width: 100%; border-collapse: collapse; }\
 td { padding: 0.5rem 0; vertical-align: top; }\
 td:first-child { color: #888; font-size: 0.9rem; padding-right: 0.75rem; width: 35%; text-align: right; }\
@@ -62,11 +64,14 @@ setTimeout(\"location.href = '/'\", 10000);\
 }\
 </script>"
 
-/* AP Settings section - uses %s for: label, ap_ssid, ap_mac, ap_hostname,
-   auth_sel0/1/2, ap_en_checked, open_checked, hidden_checked. */
+/* AP Settings section - uses %s for: AutoMesh notice, fieldset state, label,
+   ap_ssid, ap_mac, ap_hostname, auth_sel0/1/2, ap_en_checked, open_checked,
+   hidden_checked. */
 #define CONFIG_CHUNK_AP "\
 <h2>Access Point Settings</h2>\
+%s\
 <form action='' method='GET'>\
+<fieldset %s>\
 <table>\
 <tr><td>%s</td><td>\
 <input type='text' name='ap_ssid' value='%s' placeholder='Network name'/>\
@@ -79,6 +84,7 @@ setTimeout(\"location.href = '/'\", 10000);\
 <tr><td>Options</td><td><input type='checkbox' id='ap_op' name='ap_open' value='1' %s onchange=\"if(this.checked)document.getElementById('ap_pw').value='';\"> <span style='color:#888;font-size:0.85rem;'>Open (no password)</span> &nbsp; <input type='checkbox' name='ap_hidden' value='1' %s> <span style='color:#888;font-size:0.85rem;'>Hidden SSID</span></td></tr>\
 <tr><td></td><td><input type='submit' value='Save &amp; Reboot' class='ok-button'/></td></tr>\
 </table>\
+</fieldset>\
 </form>"
 
 /* STA band preference row (5 GHz capable targets only) */
